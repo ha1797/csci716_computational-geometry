@@ -53,7 +53,32 @@
     </p>
 
     <h2>Background Information</h2>
-    <p></p>
+    <p>
+        Finding where line segments cross is one of the most common questions in
+        computational geometry. It shows up whenever two layers of shapes need to be
+        combined: overlaying roads and rivers on a map, checking that wires on a circuit
+        board do not touch, detecting collisions between objects in a game, or finding
+        where edges overlap in a drawing or CAD program.
+    </p>
+    <p>
+        The simplest approach is to compare every segment with every other segment. That
+        works, but the number of pairs grows very quickly: 1,000 segments already means
+        about half a million comparisons, even if only a handful of them actually cross.
+        Most of that work is wasted on segments that are nowhere near each other.
+    </p>
+    <p>
+        The plane-sweep idea avoids this by imagining a line that slides across the plane.
+        At any moment, only the segments touching that line matter, and only segments that
+        are <em>next to each other</em> along the line can be about to cross. So instead of
+        checking every pair, the algorithm only checks neighbors, and only at the moments
+        when something changes: a segment starts, a segment ends, or two segments cross
+        and swap places. Keeping track of those moments and of the current order of
+        segments along the line is what the event queue and sweep-line status are for.
+    </p>
+    <p>
+        The same &ldquo;sweep&rdquo; pattern is used for many other geometry problems as
+        well, which makes this a good first example for building intuition about it.
+    </p>
 
     <h2>Algorithms &amp; Pseudo-Code</h2>
     <p>
@@ -137,33 +162,83 @@ IntersectionPoint(((x1,y1),(x2,y2)), ((x3,y3),(x4,y4))):
     </p>
 
     <h2>Implementation</h2>
-    <p>Built using JavaScript, HTML, and CSS.</p>
+    <p>
+        The aid is built with plain JavaScript, HTML, and CSS. There is no framework,
+        build step, or server; everything runs directly in the browser, so it can be
+        opened from any computer without installing anything.
+    </p>
+    <p>The code is split into small pieces, each with one job:</p>
+    <ul>
+        <li><strong>Input</strong> &ndash; reads the list of segments from the text box or an
+            uploaded <code>.txt</code> file.</li>
+        <li><strong>Validation</strong> &ndash; checks the input assumptions listed above and
+            reports any problems in the output console.</li>
+        <li><strong>Algorithm</strong> &ndash; runs the plane sweep and records what the event
+            queue, sweep-line status, and found intersections look like after every event.</li>
+        <li><strong>Visualization</strong> &ndash; draws the segments, sweep line, and
+            intersections on a canvas, and shows the two data structures side by side.</li>
+        <li><strong>Output</strong> &ndash; lists the intersections found and lets the user
+            download them as a text file.</li>
+    </ul>
+    <p>
+        Because every step is recorded ahead of time, the user can move forward and backward
+        freely, jump to any event with the slider, or let it play at their own speed.
+    </p>
 
     <h2>Timeline</h2>
     <h3>Week 5-6: Preparation &amp; Core Setup</h3>
     <ul>
         <li>Finalize the visual design and the tech stack that will be used.</li>
+        <li>Set up the project website with the Background and Demo pages.</li>
+        <li>Decide on the input and output file formats.</li>
     </ul>
     <h3>Week 7-8: Algorithm Implementation</h3>
     <ul>
         <li>Implement the core Plane Sweep algorithm.</li>
+        <li>Build the event queue and sweep-line status.</li>
+        <li>Add input parsing and validation of the input assumptions.</li>
     </ul>
     <h3>Week 9-10: Intersection &amp; Swap Logic</h3>
     <ul>
         <li>Implement the intersection event detection, adjacency checks, and swap operation.</li>
+        <li>Make sure duplicate intersections are not reported twice.</li>
+        <li>Compare results against a simple check-every-pair approach.</li>
     </ul>
     <h3>Week 11-12: Interactivity &amp; Polish</h3>
     <ul>
-        <li>Add interactive controls.</li>
+        <li>Add interactive controls: play, pause, step forward and back, and an event slider.</li>
+        <li>Show the event queue and sweep-line status next to the drawing.</li>
+        <li>Highlight the current event, active segments, and intersections with clear colors.</li>
     </ul>
     <h3>Week 13-14: Testing &amp; Finalization</h3>
     <ul>
         <li>Test with edge cases and preset configurations.</li>
+        <li>Clean up the layout, instructions, and error messages.</li>
+        <li>Finish the write-up and prepare the final presentation.</li>
     </ul>
 
     <h2>Pedagogical Aid</h2>
     <p>
-        The Pedagogical Aid is currently in development. Go to the <a href="demo.html">Demo Page</a> to see the progress.
+        The <a href="demo.html">Demo Page</a> lets you watch the plane sweep happen one
+        event at a time. Load the sample input, paste your own segments, or upload a
+        <code>.txt</code> file, then click &ldquo;Run Sweep&rdquo;.
+    </p>
+    <p>What you can do with it:</p>
+    <ul>
+        <li><strong>Watch the sweep line move</strong> across the plane and stop at each event.</li>
+        <li><strong>See the data structures change</strong> &ndash; the sweep-line status and
+            event queue are shown next to the drawing and update with every step.</li>
+        <li><strong>Follow what is happening</strong> &ndash; the current event is circled,
+            segments touching the sweep line are highlighted, and intersections appear as
+            they are found.</li>
+        <li><strong>Go at your own pace</strong> &ndash; play it automatically, step forward
+            and back, jump to any event with the slider, or change the playback speed.</li>
+        <li><strong>Try your own examples</strong> &ndash; invalid input is caught and explained
+            in the output console, and the results can be downloaded as a text file.</li>
+    </ul>
+    <p>
+        A good way to use it is to pause before each intersection event and guess which
+        segments will swap places, then step forward to check.
     </p>
 
     <h2>References</h2>
@@ -175,7 +250,7 @@ IntersectionPoint(((x1,y1),(x2,y2)), ((x3,y3),(x4,y4))):
             <a href="https://ics-websites.science.uu.nl/geobook/index.html">https://ics-websites.science.uu.nl/geobook/index.html</a>
         </li>
         <li>
-            Course Notes
+            CSCI 716 Computational Geometry course notes, Rochester Institute of Technology.
         </li>
     </ul>
 
