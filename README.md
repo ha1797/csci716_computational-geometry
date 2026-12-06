@@ -19,9 +19,10 @@ Open `demo.html` directly in a browser. No server is needed.
 
 ## Using the Visualizer
 
-1. **Provide input:** generate random segments, use the pre-loaded sample, paste segments into the text box, or click **Upload .txt**.
+1. **Provide input:** generate random segments, click **Load Sample** to bring back the example the page opens with, or click **Upload Segments (.txt)** to load your own file (see Input Format). **Download Segments (.txt)** saves the segments being shown in the same format, so a generated set can be kept and uploaded again later.
    - **Generate random segments:** set the number of segments, the minimum and maximum length, the coordinate range, and whether coordinates are whole numbers (otherwise 2 decimal places), then click **Generate & Run** (this also runs the sweep). Segments that would break the input rules (vertical, horizontal, colinear, or a third segment through an existing crossing) are redrawn automatically; if the settings leave no room, it stops and says what to change. Leave **Seed** blank for a new set each time; the seed used is shown, and entering it again reproduces the same set.
-2. Click **Run Sweep**. The input is parsed and validated, and the sweep runs.
+   - **Manual input (turned off):** the text box with **Run Sweep** (for typing or pasting segments) is still in `demo.html` but hidden, since the generator is simpler to use. To turn it back on, remove `hidden` from `#manual-input` and from the two `.manual-input-note` items in the instructions. Uploaded or typed input is parsed and validated before the sweep runs; problems are shown in the system log.
+2. The page opens with the sample input already run.
 3. Step through the algorithm one action at a time with **Step ‹ / ›**, jump a whole event with **Event ‹‹ / ››**, or press **Play**. **First / Last** and the slider jump anywhere. The arrow keys also step (Shift + arrow jumps an event). **Delay** controls playback speed.
 4. Click **Download Intersections** to save the results as `<name>_intersection.txt`.
 

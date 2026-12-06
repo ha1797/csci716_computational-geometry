@@ -38,6 +38,8 @@
     const els = {
         input: $("segments-input"),
         file: $("segments-file"),
+        upload: $("upload-btn"),
+        saveInput: $("save-input-btn"),
         run: $("run-btn"),
         sample: $("sample-btn"),
         download: $("download-btn"),
@@ -629,7 +631,7 @@
             draw(step, d);
         } else {
             els.title.textContent = "Plane sweep \u2014 no valid input";
-            renderNote("Fix the input (see the output log below) and click Run Sweep.");
+            renderNote("This input could not be used; the system log under Output says why.");
             renderPseudo({ active: [], context: [] });
             els.statusPanel.replaceChildren(row("(empty)"));
             els.queuePanel.replaceChildren(row("(empty)"));
@@ -646,6 +648,7 @@
         els.last.disabled = !hasState || index === lastIndex;
         els.play.disabled = !hasState;
         els.download.disabled = !hasState;
+        els.saveInput.disabled = els.input.value.trim() === "";
     }
 
     function resizeCanvas() {
@@ -787,15 +790,19 @@
     });
 
     els.sample.addEventListener("click", () => {
+        showGeneratorMessage("", false);
         els.input.value = SAMPLE_INPUT;
         inputStem = "datapoints";
         inputLabel = "sample (datapoints.txt)";
         run();
     });
 
+    els.upload.addEventListener("click", () => els.file.click());
+
     els.file.addEventListener("change", async () => {
         const file = els.file.files[0];
         if (!file) return;
+        showGeneratorMessage("", false);
         els.input.value = await file.text();
         inputStem = file.name.replace(/\.[^.]*$/, "") || "segments";
         inputLabel = file.name;
@@ -803,15 +810,26 @@
         run();
     });
 
-    els.download.addEventListener("click", () => {
-        if (!state) return;
-        const blob = new Blob([formatIntersections(state.final)], { type: "text/plain" });
+    function saveText(fileName, text) {
+        const blob = new Blob([text], { type: "text/plain" });
         const url = URL.createObjectURL(blob);
         const a = document.createElement("a");
         a.href = url;
-        a.download = `${inputStem}_intersection.txt`;
+        a.download = fileName;
         a.click();
         setTimeout(() => URL.revokeObjectURL(url), 0);
+    }
+
+    els.download.addEventListener("click", () => {
+        if (!state) return;
+        saveText(`${inputStem}_intersection.txt`, formatIntersections(state.final));
+    });
+
+    // The input being shown, in the input file format (loads back with Upload).
+    els.saveInput.addEventListener("click", () => {
+        const text = els.input.value.trim();
+        if (text === "") return;
+        saveText(`${inputStem}.txt`, `${text}\n`);
     });
 
     els.first.addEventListener("click", () => { pause(); go(0); });

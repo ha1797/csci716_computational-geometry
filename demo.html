@@ -20,9 +20,11 @@
 
     <h2>Instructions</h2>
     <ul>
-        <li>Generate random segments: choose how many, their minimum and maximum length, and the coordinate range, then click "Generate &amp; Run". Segments that would break the input rules are redrawn automatically. Leave the seed blank for a new set each time, or enter the seed shown after generating to get the same set again.</li>
-        <li>Or use the sample, paste your own segments, or upload a <code>.txt</code> file in the same format as the command-line tool.</li>
-        <li>Click "Run Sweep". The input is validated: no vertical or horizontal segments, no colinear segments, and no three segments through one point.</li>
+        <li>Generate random segments: choose how many, their minimum and maximum length, and the coordinate range, then click "Generate &amp; Run". Segments that would break the input rules are redrawn automatically. Leave the seed blank for a new set each time, or enter the seed shown after generating to get the same set again. "Load Sample" brings back the example the page opens with.</li>
+        <!-- Manual input instructions: shown only when the manual input below is turned on (remove "hidden"). -->
+        <li>"Upload Segments (.txt)" loads your own segments and runs them. The file format is the same as the command-line tool: the first line is the number of segments, then one segment per line as <code>x1 y1 x2 y2</code>. "Download Segments (.txt)" saves the segments being shown (generated, sample, or uploaded) in that format.</li>
+        <li class="manual-input-note" hidden>Or paste your own segments into the text box.</li>
+        <li class="manual-input-note" hidden>Click "Run Sweep". The input is validated: no vertical or horizontal segments, no colinear segments, and no three segments through one point.</li>
         <li>Step through the algorithm one action at a time with "Step", jump a whole event with "Event", or press "Play". The arrow keys also step (hold Shift to jump an event). The sweep line moves from right to left.</li>
         <li>The pseudo-code on the right highlights the line being run, and the sentence above the plane explains it. The same segments are highlighted on the plane and in the status and queue panels.</li>
         <li>Blue segments are in the sweep-line status, red dots are intersections found so far, hollow purple circles are crossings waiting in the queue, and an orange ring marks the event being processed (start, end, or intersection).</li>
@@ -60,13 +62,22 @@
             <p id="gen-message" class="gen-message" aria-live="polite">Leave the seed blank for a new set each time, or enter a seed to get the same set again.</p>
         </div>
     </form>
-    <p>Or type, paste, or upload segments. First line: number of segments. Then one segment per line as <code>x1 y1 x2 y2</code>.</p>
-    <textarea id="segments-input" class="viz-input" rows="8" spellcheck="false" aria-label="Segments input"></textarea>
+    <!-- Manual input (type or paste, then Run Sweep). Turned off: the generator above is
+         the simpler way in. It still works behind the scenes (the generator, sample and
+         upload all write into this text box), so remove "hidden" here and on the two
+         .manual-input-note items in the Instructions to turn it back on. -->
+    <div id="manual-input" hidden>
+        <p>Or type, paste, or upload segments. First line: number of segments. Then one segment per line as <code>x1 y1 x2 y2</code>.</p>
+        <textarea id="segments-input" class="viz-input" rows="8" spellcheck="false" aria-label="Segments input"></textarea>
+        <div class="viz-toolbar">
+            <button id="run-btn" class="btn btn-primary" type="button">Run Sweep</button>
+        </div>
+    </div>
     <div class="viz-toolbar">
-        <button id="run-btn" class="btn btn-primary" type="button">Run Sweep</button>
-        <label for="segments-file" class="btn">Upload .txt</label>
-        <input id="segments-file" type="file" accept=".txt,text/plain" hidden>
         <button id="sample-btn" class="btn" type="button">Load Sample</button>
+        <button id="upload-btn" class="btn" type="button" title="Load your own segments from a .txt file">Upload Segments (.txt)</button>
+        <input id="segments-file" type="file" accept=".txt,text/plain" hidden>
+        <button id="save-input-btn" class="btn" type="button" title="Save the segments being shown as a .txt file" disabled>Download Segments (.txt)</button>
         <button id="download-btn" class="btn" type="button" disabled>Download Intersections</button>
     </div>
 
