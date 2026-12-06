@@ -27,6 +27,12 @@ function scheduleIntersection(eventQueue, seg1, seg2, sweepX) {
     eventQueue.push(new SweepEvent(pt, EventType.INTERSECTION, [seg1, seg2]));
 }
 
+// Nudge for comparing segments just right (+) or just left (-) of the sweep line.
+// Two segments meeting at the event point (a crossing, a shared endpoint, or an
+// endpoint on another segment) have equal y there; nudging makes their order
+// match the side the status list currently reflects.
+const SWEEP_EPS = 1e-9;
+
 // Sweeps right to left; onEvent(event, sweepX, statusSegs, intersections, queue) fires after each event.
 function planeSweep(planeSegments, onEvent = null) {
     const eventQueue = buildEventQueue(planeSegments);
@@ -56,6 +62,9 @@ function planeSweep(planeSegments, onEvent = null) {
 
         if (event.etype === EventType.RIGHT) {
             const seg = event.segs[0];
+            // The list still holds the order right of x; a segment starting on
+            // another one ties with it at x, so place it by the order at x + eps.
+            status.setSweepX(sweepX + SWEEP_EPS);
             status.insert(seg);
             const below = status.predecessor(seg);
             const above = status.successor(seg);
@@ -64,6 +73,9 @@ function planeSweep(planeSegments, onEvent = null) {
 
         } else if (event.etype === EventType.LEFT) {
             const seg = event.segs[0];
+            // Any crossing at this endpoint has already been swapped, so the list
+            // holds the order left of x; search by it so a tied segment is found.
+            status.setSweepX(sweepX - SWEEP_EPS);
             const below = status.predecessor(seg);
             const above = status.successor(seg);
             status.delete(seg);
@@ -74,8 +86,7 @@ function planeSweep(planeSegments, onEvent = null) {
         } else if (event.etype === EventType.INTERSECTION) {
             const [seg1, seg2] = event.segs;
 
-            const eps = 1e-9;
-            status.setSweepX(sweepX + eps);
+            status.setSweepX(sweepX + SWEEP_EPS);
             if (status.find(seg1) && status.find(seg2)) {
                 intersections.push(event.point);
 
@@ -83,7 +94,7 @@ function planeSweep(planeSegments, onEvent = null) {
                 // order is still valid, then reinsert on the far side.
                 status.delete(seg1);
                 status.delete(seg2);
-                status.setSweepX(sweepX - eps);
+                status.setSweepX(sweepX - SWEEP_EPS);
                 status.insert(seg1);
                 status.insert(seg2);
 
