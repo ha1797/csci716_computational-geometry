@@ -58,10 +58,18 @@ function checkerIntersectionPoint(seg1, seg2) {
     const t = ((x1 - x3) * (y3 - y4) - (y1 - y3) * (x3 - x4)) / denom;
     const u = ((x1 - x3) * (y1 - y2) - (y1 - y3) * (x1 - x2)) / denom;
 
-    if (t >= 0 && t <= 1 && u >= 0 && u <= 1) {
-        return [x1 + t * (x2 - x1), y1 + t * (y2 - y1)];
+    if (t < -ENDPOINT_EPS || t > 1 + ENDPOINT_EPS || u < -ENDPOINT_EPS || u > 1 + ENDPOINT_EPS) {
+        return null; // No intersection within the segments
     }
-    return null; // No intersection within the segments
+
+    // Touching at an endpoint: return the endpoint exactly (see intersectionPoint), so
+    // three segments meeting at an endpoint compare equal despite rounding.
+    if (Math.abs(t) <= ENDPOINT_EPS) return [x1, y1];
+    if (Math.abs(t - 1) <= ENDPOINT_EPS) return [x2, y2];
+    if (Math.abs(u) <= ENDPOINT_EPS) return [x3, y3];
+    if (Math.abs(u - 1) <= ENDPOINT_EPS) return [x4, y4];
+
+    return [x1 + t * (x2 - x1), y1 + t * (y2 - y1)];
 }
 
 function checkNoTripleIntersections(segments) {
