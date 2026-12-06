@@ -20,7 +20,8 @@
 
     <h2>Instructions</h2>
     <ul>
-        <li>Use the sample, paste your own segments, or upload a <code>.txt</code> file in the same format as the command-line tool.</li>
+        <li>Generate random segments: choose how many, their minimum and maximum length, and the coordinate range, then click "Generate &amp; Run". Segments that would break the input rules are redrawn automatically. Leave the seed blank for a new set each time, or enter the seed shown after generating to get the same set again.</li>
+        <li>Or use the sample, paste your own segments, or upload a <code>.txt</code> file in the same format as the command-line tool.</li>
         <li>Click "Run Sweep". The input is validated: no vertical or horizontal segments, no colinear segments, and no three segments through one point.</li>
         <li>Step through the algorithm one action at a time with "Step", jump a whole event with "Event", or press "Play". The arrow keys also step (hold Shift to jump an event). The sweep line moves from right to left.</li>
         <li>The pseudo-code on the right highlights the line being run, and the sentence above the plane explains it. The same segments are highlighted on the plane and in the status and queue panels.</li>
@@ -29,7 +30,37 @@
     </ul>
 
     <h2>Input</h2>
-    <p>First line: number of segments. Then one segment per line as <code>x1 y1 x2 y2</code>.</p>
+    <form id="gen-form" class="gen-panel" novalidate>
+        <div class="panel-header">Generate random segments</div>
+        <div class="gen-body">
+            <div class="gen-fields">
+                <label class="gen-field">Number of segments
+                    <input id="gen-count" type="number" min="1" max="150" step="1" value="10" required>
+                </label>
+                <label class="gen-field">Minimum length
+                    <input id="gen-min-len" type="number" min="0" step="any" value="20" required>
+                </label>
+                <label class="gen-field">Maximum length
+                    <input id="gen-max-len" type="number" min="0" step="any" value="60" required>
+                </label>
+                <label class="gen-field">Coordinates from
+                    <input id="gen-coord-min" type="number" step="1" value="0" required>
+                </label>
+                <label class="gen-field">to
+                    <input id="gen-coord-max" type="number" step="1" value="100" required>
+                </label>
+                <label class="gen-field">Seed (optional)
+                    <input id="gen-seed" type="text" placeholder="random" maxlength="40" autocomplete="off" spellcheck="false">
+                </label>
+            </div>
+            <div class="gen-actions">
+                <label class="gen-check"><input id="gen-integers" type="checkbox" checked> Whole numbers only (otherwise 2 decimal places)</label>
+                <button id="gen-btn" class="btn btn-primary" type="submit">Generate &amp; Run</button>
+            </div>
+            <p id="gen-message" class="gen-message" aria-live="polite">Leave the seed blank for a new set each time, or enter a seed to get the same set again.</p>
+        </div>
+    </form>
+    <p>Or type, paste, or upload segments. First line: number of segments. Then one segment per line as <code>x1 y1 x2 y2</code>.</p>
     <textarea id="segments-input" class="viz-input" rows="8" spellcheck="false" aria-label="Segments input"></textarea>
     <div class="viz-toolbar">
         <button id="run-btn" class="btn btn-primary" type="button">Run Sweep</button>
@@ -104,6 +135,7 @@
 <script src="js/sweep-status.js"></script>
 <script src="js/parser.js"></script>
 <script src="js/checker.js"></script>
+<script src="js/generator.js"></script>
 <script src="js/output.js"></script>
 <script src="js/driver.js"></script>
 <script src="js/visualize.js"></script>

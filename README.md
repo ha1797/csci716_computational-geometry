@@ -19,7 +19,8 @@ Open `demo.html` directly in a browser. No server is needed.
 
 ## Using the Visualizer
 
-1. **Provide input:** use the pre-loaded sample, paste segments into the text box, or click **Upload .txt**.
+1. **Provide input:** generate random segments, use the pre-loaded sample, paste segments into the text box, or click **Upload .txt**.
+   - **Generate random segments:** set the number of segments, the minimum and maximum length, the coordinate range, and whether coordinates are whole numbers (otherwise 2 decimal places), then click **Generate & Run** (this also runs the sweep). Segments that would break the input rules (vertical, horizontal, colinear, or a third segment through an existing crossing) are redrawn automatically; if the settings leave no room, it stops and says what to change. Leave **Seed** blank for a new set each time; the seed used is shown, and entering it again reproduces the same set.
 2. Click **Run Sweep**. The input is parsed and validated, and the sweep runs.
 3. Step through the algorithm one action at a time with **Step ‹ / ›**, jump a whole event with **Event ‹‹ / ››**, or press **Play**. **First / Last** and the slider jump anywhere. The arrow keys also step (Shift + arrow jumps an event). **Delay** controls playback speed.
 4. Click **Download Intersections** to save the results as `<name>_intersection.txt`.
@@ -76,6 +77,7 @@ The downloaded file has the number of intersections on the first line, then one 
     ├── sweep-status.js Sweep-line status (skip list ordered by y at the sweep line)
     ├── parser.js       Input parsing
     ├── checker.js      Input validation
+    ├── generator.js    Random segment generator (seeded, follows the input rules)
     ├── output.js       Intersection file formatting
     ├── driver.js       The plane-sweep algorithm (optionally reports each pseudo-code step)
     └── visualize.js    Canvas rendering, panels, and playback controls

@@ -59,8 +59,19 @@
         speedLabel: $("speed-label"),
         consoleBox: $("console-box"),
         consoleLines: $("console-lines"),
+        genForm: $("gen-form"),
+        genMessage: $("gen-message"),
+        genIntegers: $("gen-integers"),
     };
 
+    // Generator settings -> their number inputs.
+    const GEN_FIELDS = {
+        count: $("gen-count"),
+        minLength: $("gen-min-len"),
+        maxLength: $("gen-max-len"),
+        coordMin: $("gen-coord-min"),
+        coordMax: $("gen-coord-max"),
+    };
     const ctx = els.canvas.getContext("2d");
     const pseudoLines = [...els.pseudoPanel.querySelectorAll(".pc-line")];
 
@@ -701,6 +712,59 @@
         els.consoleLines.replaceChildren();
     }
 
+    // ---------- Random segments ----------
+
+    function readGeneratorSettings() {
+        const settings = { integers: els.genIntegers.checked, seed: $("gen-seed").value };
+        for (const [key, input] of Object.entries(GEN_FIELDS)) {
+            const text = input.value.trim();
+            settings[key] = text === "" ? NaN : Number(text);
+        }
+        return settings;
+    }
+
+    // Shown under the generator when there is no message to report.
+    const GEN_HINT = els.genMessage.textContent;
+
+    function showGeneratorMessage(text, isError, badFields = []) {
+        els.genMessage.textContent = text || GEN_HINT;
+        els.genMessage.classList.toggle("error", isError);
+        for (const [key, input] of Object.entries(GEN_FIELDS)) {
+            const bad = badFields.includes(key);
+            input.classList.toggle("invalid", bad);
+            input.setAttribute("aria-invalid", String(bad));
+        }
+    }
+
+    function generateAndRun() {
+        const settings = readGeneratorSettings();
+        const errors = validateGeneratorSettings(settings);
+        if (errors.length > 0) {
+            showGeneratorMessage(errors.map((e) => e.message).join(" "), true, errors.flatMap((e) => e.fields));
+            return;
+        }
+
+        let result;
+        try {
+            result = generateSegments(settings);
+        } catch (e) {
+            showGeneratorMessage(e.message, true);
+            return;
+        }
+
+        const { segs, seed } = result;
+        const seeded = settings.seed.trim() !== "";
+        showGeneratorMessage(
+            `Generated ${segs.length} segment${segs.length === 1 ? "" : "s"} with seed ${seed}.` +
+            (seeded ? "" : " Enter it as the seed to get the same set again."),
+            false
+        );
+        els.input.value = segmentsToText(segs);
+        inputStem = `random_${seed.replace(/[^A-Za-z0-9_-]+/g, "_")}`;
+        inputLabel = `random segments (seed ${seed})`;
+        run();
+    }
+
     // ---------- Wiring ----------
 
     log.setSink(appendConsole);
@@ -708,6 +772,18 @@
     els.run.addEventListener("click", () => {
         inputLabel = "text box";
         run();
+    });
+
+    els.genForm.addEventListener("submit", (e) => {
+        e.preventDefault();
+        generateAndRun();
+    });
+
+    // Whole-number mode only allows whole-number coordinate limits.
+    els.genIntegers.addEventListener("change", () => {
+        const step = els.genIntegers.checked ? "1" : "any";
+        GEN_FIELDS.coordMin.step = step;
+        GEN_FIELDS.coordMax.step = step;
     });
 
     els.sample.addEventListener("click", () => {
