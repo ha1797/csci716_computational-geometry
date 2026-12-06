@@ -28,12 +28,12 @@ Open `demo.html` directly in a browser. No server is needed.
 
 ### What You See
 
+- **Step line (above the plane):** the step and event number and the intersections found so far, as *k of N*.
 - **Step note (above the plane):** one sentence explaining the current action, e.g. which segment is inserted, which pair is checked, and whether their crossing is queued.
 - **Plane (left):** all segments in gray, segments currently in the sweep-line status in blue, the sweep line in red, intersections found so far as red dots, crossings waiting in the queue as hollow purple circles, and the event currently being processed (start, end, or intersection) circled in orange. The event's own segment is orange (dashed once it is removed), and its neighbours or the pair being checked are purple.
 - **Pseudo-code (right):** the algorithm from the Background page, with the line being run highlighted and the surrounding loop/branch shaded.
 - **Sweep-Line Status T (bottom left):** segments crossing the sweep line, ordered top to bottom, with the same orange/purple highlights.
 - **Event Queue Q (bottom right):** the event being processed, then pending events in the order they will be processed. A crossing that was just queued is highlighted.
-- **Step line (above the plane):** the step and event number and the intersections found so far, as *k of N*.
 - **Output:**
   - **Summary:** the number of segments, events, and intersections.
   - **Intersections table:** every intersection in the order found, with x and y (2 decimals; hover for the full value), the two segments, and the event that found it. Click a row to jump to that event. While stepping, rows not found yet are grey and the crossing being handled is highlighted.
