@@ -15,8 +15,6 @@
         "35 78 70 93",
     ].join("\n");
 
-    const MAX_LOGGED_INTERSECTIONS = 200;
-
     const COLORS = {
         background: "#ffffff",
         grid: "#eaeef2",
@@ -64,6 +62,13 @@
         genForm: $("gen-form"),
         genMessage: $("gen-message"),
         genIntegers: $("gen-integers"),
+        statSegments: $("stat-segments"),
+        statEvents: $("stat-events"),
+        statIntersections: $("stat-intersections"),
+        outRows: $("out-rows"),
+        outWrap: $("out-table-wrap"),
+        logDetails: $("log-details"),
+        logCount: $("log-count"),
     };
 
     // Generator settings -> their number inputs.
@@ -329,15 +334,10 @@
         }
         const { steps, final, totalEvents } = captured;
 
-        log.info(`found ${final.length} intersections:`);
-        for (const [x, y] of final.slice(0, MAX_LOGGED_INTERSECTIONS)) {
-            appendConsole(`${formatCoord(x)} ${formatCoord(y)}`);
-        }
-        if (final.length > MAX_LOGGED_INTERSECTIONS) {
-            appendConsole(`... (+${final.length - MAX_LOGGED_INTERSECTIONS} more, use Download)`);
-        }
+        log.info(`found ${final.length} intersection${final.length === 1 ? "" : "s"} (listed in the table above)`);
         log.info(`done - ${totalEvents} events in ${steps.length - 1} steps; press Play or step through`);
 
+        const found = foundRows(steps);
         setState({
             segs: planeSegments.segs,
             segIds: buildSegmentIds(planeSegments.segs),
@@ -345,13 +345,36 @@
             final,
             totalEvents,
             bounds: plotBounds(planeSegments.segs),
+            found,
+            foundByEvent: new Map(found.map((r, i) => [r.eventNo, i])),
         });
+    }
+
+    // One entry per intersection, in the order found: the point, its two segments, the
+    // event that found it, and the step where that event starts (to jump to).
+    function foundRows(steps) {
+        const rows = [];
+        let eventStart = 0;
+        steps.forEach((step, i) => {
+            if (step.kind === "pop") eventStart = i;
+            if (step.kind === "cross-append") {
+                rows.push({
+                    point: step.event.point,
+                    segs: [step.seg1, step.seg2],
+                    eventNo: step.eventNo,
+                    stepIndex: eventStart,
+                });
+            }
+        });
+        return rows;
     }
 
     function setState(next) {
         state = next;
         index = 0;
         els.scrubber.max = state ? String(state.steps.length - 1) : "0";
+        renderSummary();
+        renderTable();
         render();
     }
 
@@ -623,12 +646,14 @@
                 ? `event ${step.eventNo}/${state.totalEvents} (${eventLabel(step.event).replace(/\s+/g, " ")})`
                 : `event ${step.eventNo}/${state.totalEvents}`;
             els.title.textContent =
-                `Step ${index}/${lastIndex}  \u00b7  ${eventPart}  \u00b7  intersections found: ${step.found}`;
+                `Step ${index}/${lastIndex}  \u00b7  ${eventPart}  \u00b7  ` +
+                `intersections found: ${step.found} of ${state.final.length}`;
             renderNote(d.text);
             renderPseudo(d);
             renderStatus(step, d);
             renderQueue(step);
             draw(step, d);
+            updateTable(step);
         } else {
             els.title.textContent = "Plane sweep \u2014 no valid input";
             renderNote("This input could not be used; the system log under Output says why.");
@@ -701,18 +726,108 @@
         els.play.textContent = "Play";
     }
 
-    // ---------- Output console ----------
+    // ---------- Output: summary and intersections table ----------
+
+    function renderSummary() {
+        const dash = "\u2013";
+        els.statSegments.textContent = state ? String(state.segs.length) : dash;
+        els.statEvents.textContent = state ? String(state.totalEvents) : dash;
+        els.statIntersections.textContent = state ? String(state.final.length) : dash;
+    }
+
+    function cell(text, cls, title) {
+        const td = document.createElement("td");
+        if (cls) td.className = cls;
+        if (title) td.title = title;
+        td.textContent = text;
+        return td;
+    }
+
+    function emptyRow(text) {
+        const tr = document.createElement("tr");
+        tr.className = "empty-row";
+        const td = cell(text);
+        td.colSpan = 5;
+        tr.appendChild(td);
+        return tr;
+    }
+
+    // Built once per run; render() only updates the row classes.
+    function renderTable() {
+        els.outWrap.scrollTop = 0;
+        if (!state) {
+            els.outRows.replaceChildren(emptyRow("No results (the input could not be used)."));
+            return;
+        }
+        if (state.found.length === 0) {
+            els.outRows.replaceChildren(emptyRow("No intersections: none of the segments cross."));
+            state.rowEls = [];
+            return;
+        }
+        state.rowEls = state.found.map((r, i) => {
+            const [x, y] = r.point;
+            const tr = document.createElement("tr");
+            tr.dataset.step = String(r.stepIndex);
+            const jump = document.createElement("button");
+            jump.type = "button";
+            jump.className = "link-btn";
+            jump.textContent = `event ${r.eventNo}`;
+            const at = cell("");
+            at.appendChild(jump);
+            tr.append(
+                cell(String(i + 1), "num"),
+                cell(x.toFixed(2), "num", formatCoord(x)),
+                cell(y.toFixed(2), "num", formatCoord(y)),
+                cell(crossNames(r.segs).join(" \u00d7 "), "segs"),
+                at
+            );
+            return tr;
+        });
+        els.outRows.replaceChildren(...state.rowEls);
+    }
+
+    // Grey out rows not found yet; highlight the crossing the current event handles.
+    function updateTable(step) {
+        const current = state.foundByEvent.get(step.eventNo);
+        const currentIndex = step.event && step.event.etype === EventType.INTERSECTION ? current : undefined;
+        state.rowEls.forEach((tr, i) => {
+            const cls = i === currentIndex ? "is-current" : i < step.found ? "" : "is-pending";
+            if (tr.className !== cls) tr.className = cls;
+        });
+        scrollIntoPanel(els.outWrap, currentIndex === undefined ? null : state.rowEls[currentIndex], false);
+    }
+
+    // ---------- Output: system log ----------
+
+    let logLines = 0;
+    let logErrors = 0;
+
+    function updateLogCount() {
+        els.logCount.textContent = logErrors > 0
+            ? `(${logErrors} error${logErrors === 1 ? "" : "s"})`
+            : `(${logLines} line${logLines === 1 ? "" : "s"})`;
+        els.logCount.classList.toggle("error", logErrors > 0);
+    }
 
     function appendConsole(text, level) {
         const div = document.createElement("div");
         div.className = level === "error" ? "console-line error" : "console-line";
         div.textContent = text;
         els.consoleLines.appendChild(div);
+        logLines++;
+        if (level === "error") {
+            logErrors++;
+            els.logDetails.open = true;  // errors are shown without having to open the log
+        }
+        updateLogCount();
         els.consoleBox.scrollTop = els.consoleBox.scrollHeight;
     }
 
     function clearConsole() {
         els.consoleLines.replaceChildren();
+        logLines = 0;
+        logErrors = 0;
+        updateLogCount();
     }
 
     // ---------- Random segments ----------
@@ -830,6 +945,16 @@
         const text = els.input.value.trim();
         if (text === "") return;
         saveText(`${inputStem}.txt`, `${text}\n`);
+    });
+
+    // A table row (or its "event N" button) jumps to the start of that event and brings
+    // the visualization into view.
+    els.outRows.addEventListener("click", (e) => {
+        const tr = e.target instanceof Element ? e.target.closest("tr[data-step]") : null;
+        if (!tr || !state) return;
+        pause();
+        go(Number(tr.dataset.step));
+        els.title.scrollIntoView({ behavior: "smooth", block: "start" });
     });
 
     els.first.addEventListener("click", () => { pause(); go(0); });

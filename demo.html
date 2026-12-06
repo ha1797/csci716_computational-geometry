@@ -28,7 +28,7 @@
         <li>Step through the algorithm one action at a time with "Step", jump a whole event with "Event", or press "Play". The arrow keys also step (hold Shift to jump an event). The sweep line moves from right to left.</li>
         <li>The pseudo-code on the right highlights the line being run, and the sentence above the plane explains it. The same segments are highlighted on the plane and in the status and queue panels.</li>
         <li>Blue segments are in the sweep-line status, red dots are intersections found so far, hollow purple circles are crossings waiting in the queue, and an orange ring marks the event being processed (start, end, or intersection).</li>
-        <li>Review the output console for results and error logs, or download the intersections file.</li>
+        <li>Under Output: the number of segments, events, and intersections, and a table of every intersection in the order found. Click a row to jump to the event that found it. "Download" saves the intersections file; the system log (folded, opens on errors) shows what happened during the run.</li>
     </ul>
 
     <h2>Input</h2>
@@ -78,7 +78,6 @@
         <button id="upload-btn" class="btn" type="button" title="Load your own segments from a .txt file">Upload Segments (.txt)</button>
         <input id="segments-file" type="file" accept=".txt,text/plain" hidden>
         <button id="save-input-btn" class="btn" type="button" title="Save the segments being shown as a .txt file" disabled>Download Segments (.txt)</button>
-        <button id="download-btn" class="btn" type="button" disabled>Download Intersections</button>
     </div>
 
     <h2>Visualization</h2>
@@ -129,12 +128,32 @@
     </div>
 
     <h2>Output</h2>
-    <div class="output-console">
-        <div class="panel-header">System Log</div>
+    <div class="out-summary">
+        <div class="stat"><div id="stat-segments" class="stat-value">&ndash;</div><div class="stat-label">segments</div></div>
+        <div class="stat"><div id="stat-events" class="stat-value">&ndash;</div><div class="stat-label">events</div></div>
+        <div class="stat stat-main"><div id="stat-intersections" class="stat-value">&ndash;</div><div class="stat-label">intersections</div></div>
+    </div>
+    <div class="out-panel">
+        <div class="panel-header out-header">
+            <span>Intersections, in the order found</span>
+            <button id="download-btn" class="btn btn-sm" type="button" disabled>Download</button>
+        </div>
+        <p class="out-note">Click a row to jump to the event that found it. While stepping, grey rows are not found yet and the highlighted row is the crossing being handled. Coordinates are rounded to 2 decimals; hover for the full value (the download keeps it).</p>
+        <div id="out-table-wrap" class="out-table-wrap">
+            <table class="out-table">
+                <thead>
+                    <tr><th class="num">#</th><th class="num">x</th><th class="num">y</th><th>Segments</th><th>Found at</th></tr>
+                </thead>
+                <tbody id="out-rows"></tbody>
+            </table>
+        </div>
+    </div>
+    <details id="log-details" class="output-console">
+        <summary class="panel-header">System log <span id="log-count" class="log-count"></span></summary>
         <div id="console-box" class="console-body">
             <div id="console-lines"></div>
         </div>
-    </div>
+    </details>
 
     <div class="footer">CSCI 716 - Computational Geometry &middot; Hoja Arzanesh</div>
 

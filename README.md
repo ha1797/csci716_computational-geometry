@@ -24,7 +24,7 @@ Open `demo.html` directly in a browser. No server is needed.
    - **Manual input (turned off):** the text box with **Run Sweep** (for typing or pasting segments) is still in `demo.html` but hidden, since the generator is simpler to use. To turn it back on, remove `hidden` from `#manual-input` and from the two `.manual-input-note` items in the instructions. Uploaded or typed input is parsed and validated before the sweep runs; problems are shown in the system log.
 2. The page opens with the sample input already run.
 3. Step through the algorithm one action at a time with **Step ‹ / ›**, jump a whole event with **Event ‹‹ / ››**, or press **Play**. **First / Last** and the slider jump anywhere. The arrow keys also step (Shift + arrow jumps an event). **Delay** controls playback speed.
-4. Click **Download Intersections** to save the results as `<name>_intersection.txt`.
+4. Under **Output**, click **Download** to save the results as `<name>_intersection.txt` (full precision, same format as the command-line tool).
 
 ### What You See
 
@@ -33,7 +33,11 @@ Open `demo.html` directly in a browser. No server is needed.
 - **Pseudo-code (right):** the algorithm from the Background page, with the line being run highlighted and the surrounding loop/branch shaded.
 - **Sweep-Line Status T (bottom left):** segments crossing the sweep line, ordered top to bottom, with the same orange/purple highlights.
 - **Event Queue Q (bottom right):** the event being processed, then pending events in the order they will be processed. A crossing that was just queued is highlighted.
-- **Output:** a log of each run, the list of intersections, and any parse or validation errors.
+- **Step line (above the plane):** the step and event number and the intersections found so far, as *k of N*.
+- **Output:**
+  - **Summary:** the number of segments, events, and intersections.
+  - **Intersections table:** every intersection in the order found, with x and y (2 decimals; hover for the full value), the two segments, and the event that found it. Click a row to jump to that event. While stepping, rows not found yet are grey and the crossing being handled is highlighted.
+  - **System log:** folded by default (it opens by itself on an error); shows what happened during the run and any parse or validation errors.
 
 The sweep line moves from **right to left**.
 
