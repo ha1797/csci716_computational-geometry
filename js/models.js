@@ -82,6 +82,12 @@ class EventQueue {
             .map((entry) => entry.event);
     }
 
+    // True if a crossing of a and b is already waiting in the queue.
+    hasIntersection(a, b) {
+        return this.heap.some(({ event: e }) =>
+            e.etype === EventType.INTERSECTION && e.segs.includes(a) && e.segs.includes(b));
+    }
+
     isEmpty() {
         return this.heap.length === 0;
     }

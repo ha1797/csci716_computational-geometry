@@ -17,12 +17,6 @@
 
     const MAX_LOGGED_INTERSECTIONS = 200;
 
-    const ETYPE_LABEL = {
-        [EventType.RIGHT]: "start",
-        [EventType.INTERSECTION]: "intersection",
-        [EventType.LEFT]: "end",
-    };
-
     const COLORS = {
         background: "#ffffff",
         grid: "#eaeef2",
@@ -35,6 +29,9 @@
         intersection: "#fa4549",
         intersectionEdge: "#1f2328",
         event: "#f0883e",
+        focus: "#f0883e",
+        pair: "#8250df",
+        passed: "#8c959f",
     };
 
     const $ = (id) => document.getElementById(id);
@@ -45,13 +42,17 @@
         sample: $("sample-btn"),
         download: $("download-btn"),
         title: $("viz-title"),
+        note: $("step-note"),
         canvas: $("plane-canvas"),
+        pseudoPanel: $("pseudo-panel"),
         statusPanel: $("status-panel"),
         queuePanel: $("queue-panel"),
         first: $("first-btn"),
+        prevEvent: $("prev-event-btn"),
         prev: $("prev-btn"),
         play: $("play-btn"),
         next: $("next-btn"),
+        nextEvent: $("next-event-btn"),
         last: $("last-btn"),
         scrubber: $("scrubber"),
         speed: $("speed"),
@@ -59,7 +60,9 @@
         consoleBox: $("console-box"),
         consoleLines: $("console-lines"),
     };
+
     const ctx = els.canvas.getContext("2d");
+    const pseudoLines = [...els.pseudoPanel.querySelectorAll(".pc-line")];
 
     let state = null;
     let index = 0;
@@ -67,7 +70,7 @@
     let inputStem = "datapoints";
     let inputLabel = "sample (datapoints.txt)";
 
-    // ---------- Text panels (mirrors visualize.py) ----------
+    // ---------- Labels ----------
 
     function compareSegments(a, b) {
         const fa = a.flat();
@@ -83,41 +86,184 @@
         return new Map([...segs].sort(compareSegments).map((seg, i) => [seg, i + 1]));
     }
 
-    function eventLabel(event, segIds) {
+    const name = (seg) => `S${state.segIds.get(seg)}`;
+    const num = (v) => String(Number(v.toFixed(2)));
+    const pt = ([x, y]) => `(${num(x)}, ${num(y)})`;
+
+    function crossNames(segs) {
+        return segs.map((s) => state.segIds.get(s)).sort((a, b) => a - b).map((i) => `S${i}`);
+    }
+
+    function eventLabel(event) {
         const x = event.point[0].toFixed(1);
         if (event.etype === EventType.INTERSECTION) {
-            const [i, j] = event.segs.map((s) => segIds.get(s)).sort((a, b) => a - b);
-            return `cross S${i}\u00d7S${j}  x=${x}`;
+            const [a, b] = crossNames(event.segs);
+            return `cross ${a}\u00d7${b}  x=${x}`;
         }
         const kind = event.etype === EventType.RIGHT ? "start" : "end";
-        return `${kind.padEnd(5)} S${segIds.get(event.segs[0])}  x=${x}`;
+        return `${kind.padEnd(5)} ${name(event.segs[0])}  x=${x}`;
     }
 
-    function statusLines(statusSegs, segIds) {
-        if (statusSegs.length === 0) return "(empty)";
-        return statusSegs.slice().reverse().map((s) => `S${segIds.get(s)}`).join("\n"); // top -> bottom
+    function eventPhrase(event) {
+        if (event.etype === EventType.RIGHT) return `the start of ${name(event.segs[0])} (its right endpoint)`;
+        if (event.etype === EventType.LEFT) return `the end of ${name(event.segs[0])} (its left endpoint)`;
+        const [a, b] = crossNames(event.segs);
+        return `the crossing of ${a} and ${b}`;
     }
 
-    function queueLines(queue, segIds) {
-        if (queue.length === 0) return "(empty)";
-        return queue.map((e) => eventLabel(e, segIds)).join("\n");
+    // ---------- What each step means ----------
+
+    // Branch header line for each CheckIntersection call site.
+    const CALL_BRANCH = {
+        "start-below": ["start"],
+        "start-above": ["start"],
+        "end-check": ["end"],
+        "cross-below": ["cross", "cross-test"],
+        "cross-above": ["cross", "cross-test"],
+    };
+
+    const CHECK_LINES = {
+        none: ["ci-null"],
+        miss: ["ci-compute", "ci-test"],
+        passed: ["ci-compute", "ci-test"],
+        queued: ["ci-compute", "ci-test", "ci-insert"],
+    };
+
+    const present = (...segs) => segs.filter((s) => s !== null && s !== undefined);
+
+    function describeCheck(step) {
+        const [lo, hi] = step.pair;
+        let lead;
+        if (step.outcome === "none") {
+            switch (step.call) {
+                case "start-below": return `${name(hi)} has no segment below it in T, so there is nothing to check.`;
+                case "start-above": return `${name(lo)} has no segment above it in T, so there is nothing to check.`;
+                case "end-check": return "There was nothing on one side of the removed segment, so no new pair of neighbours needs checking.";
+                case "cross-below": return `Nothing is below ${name(hi)} (now the lower one) in T, so there is nothing to check.`;
+                case "cross-above": return `Nothing is above ${name(lo)} (now the upper one) in T, so there is nothing to check.`;
+            }
+        }
+        switch (step.call) {
+            case "start-below": lead = `Check ${name(hi)} against its new lower neighbour ${name(lo)}:`; break;
+            case "start-above": lead = `Check ${name(lo)} against its new upper neighbour ${name(hi)}:`; break;
+            case "end-check": lead = `${name(lo)} and ${name(hi)} are now neighbours, so check them:`; break;
+            case "cross-below": lead = `${name(hi)} is now the lower one; check it against its new lower neighbour ${name(lo)}:`; break;
+            case "cross-above": lead = `${name(lo)} is now the upper one; check it against its new upper neighbour ${name(hi)}:`; break;
+        }
+        if (step.outcome === "miss") return `${lead} they do not cross.`;
+        if (step.outcome === "passed") {
+            return `${lead} they cross at ${pt(step.point)}, but that is right of the sweep line ` +
+                `(x = ${num(step.sweepX)}), so it was already handled. Nothing is queued.`;
+        }
+        const dup = step.duplicate
+            ? " It was already in Q, so this copy will be skipped when it comes up."
+            : "";
+        return `${lead} they cross at ${pt(step.point)}, which is still ahead of the sweep line, ` +
+            `so the crossing is added to Q.${dup}`;
+    }
+
+    // -> { active, context, text, focus, pair, removed }
+    function describe(step) {
+        const d = { active: [], context: [], text: "", focus: [], pair: [], removed: null };
+        switch (step.kind) {
+            case "init":
+                d.active = ["init", "fill"];
+                d.text = `Setup: Q gets a start event at each segment's right endpoint and an end event ` +
+                    `at its left endpoint (${step.queue.length} events). T and I start empty, and the ` +
+                    `sweep line starts at the right edge.`;
+                break;
+            case "pop":
+                d.active = ["pop"];
+                d.context = ["loop"];
+                d.focus = step.event.segs;
+                d.text = `Take the next event from Q: ${eventPhrase(step.event)} at ${pt(step.event.point)}. ` +
+                    `Move the sweep line to x = ${num(step.sweepX)}.`;
+                break;
+            case "start-insert": {
+                const { seg, below, above } = step;
+                d.active = ["start-insert"];
+                d.context = ["loop", "start"];
+                d.focus = [seg];
+                d.pair = present(below, above);
+                let where;
+                if (below && above) where = `It goes between ${name(below)} (below) and ${name(above)} (above).`;
+                else if (below) where = `It goes above ${name(below)}, at the top of T.`;
+                else if (above) where = `It goes below ${name(above)}, at the bottom of T.`;
+                else where = `T was empty, so ${name(seg)} is its only segment.`;
+                d.text = `Insert ${name(seg)} into T at its height on the sweep line. ${where}`;
+                break;
+            }
+            case "end-neighbors": {
+                const { seg, below, above } = step;
+                d.active = ["end-neighbors"];
+                d.context = ["loop", "end"];
+                d.focus = [seg];
+                d.pair = present(below, above);
+                d.text = `Before removing ${name(seg)}, look up its neighbours in T: ` +
+                    `a = ${above ? name(above) : "none"} (above), b = ${below ? name(below) : "none"} (below).`;
+                break;
+            }
+            case "end-delete": {
+                const { seg, below, above } = step;
+                d.active = ["end-delete"];
+                d.context = ["loop", "end"];
+                d.removed = seg;
+                d.pair = present(below, above);
+                d.text = `Remove ${name(seg)} from T.` +
+                    (below && above ? ` ${name(below)} and ${name(above)} are now next to each other.` : "");
+                break;
+            }
+            case "check":
+                d.active = [step.call, ...CHECK_LINES[step.outcome]];
+                d.context = ["loop", ...CALL_BRANCH[step.call]];
+                d.pair = present(...step.pair);
+                d.text = describeCheck(step);
+                break;
+            case "cross-test": {
+                const [a, b] = crossNames([step.seg1, step.seg2]);
+                d.active = ["cross-test"];
+                d.context = ["loop", "cross"];
+                d.focus = [step.seg1, step.seg2];
+                d.text = step.valid
+                    ? `${a} and ${b} are both still in T, so this is a new intersection.`
+                    : `This crossing of ${a} and ${b} was already handled by an earlier copy of the ` +
+                      `same event, so the event is skipped.`;
+                break;
+            }
+            case "cross-append":
+                d.active = ["cross-append"];
+                d.context = ["loop", "cross", "cross-test"];
+                d.focus = [step.seg1, step.seg2];
+                d.text = `Add ${pt(step.event.point)} to the output I. Intersections found so far: ${step.found}.`;
+                break;
+            case "cross-swap":
+                d.active = ["cross-swap"];
+                d.context = ["loop", "cross", "cross-test"];
+                d.focus = [step.lower, step.upper];
+                d.text = `Swap ${name(step.lower)} and ${name(step.upper)} in T: left of the crossing, ` +
+                    `${name(step.lower)} is now below ${name(step.upper)}. ` +
+                    `lower = ${name(step.lower)}, upper = ${name(step.upper)}.`;
+                break;
+            case "done":
+                d.active = ["return"];
+                d.text = `Q is empty, so the sweep is finished. It found ${step.found} ` +
+                    `intersection${step.found === 1 ? "" : "s"}.`;
+                break;
+        }
+        return d;
     }
 
     // ---------- Running the sweep ----------
 
-    function captureFrames(planeSegments) {
-        const frames = [];
-        const final = planeSweep(planeSegments, (event, sweepX, statusSegs, intersections, queue) => {
-            frames.push({
-                sweepX,
-                status: statusSegs,
-                intersections: intersections.slice(),
-                queue,
-                etype: event.etype,
-                point: event.point,
-            });
+    function captureSteps(planeSegments) {
+        const steps = [];
+        let eventNo = 0;
+        const final = planeSweep(planeSegments, null, (step) => {
+            if (step.kind === "pop") eventNo++;
+            step.eventNo = eventNo;
+            steps.push(step);
         });
-        return { frames, final };
+        return { steps, final, totalEvents: eventNo };
     }
 
     function plotBounds(segs) {
@@ -160,19 +306,15 @@
         }
         log.info("input check passed");
 
-        const initialQueue = buildEventQueue(planeSegments).snapshot();
-        const { frames, final } = captureFrames(planeSegments);
-        const bounds = plotBounds(planeSegments.segs);
-
-        // Frame 0 is the state before any event is processed.
-        frames.unshift({
-            sweepX: bounds.xhi,
-            status: [],
-            intersections: [],
-            queue: initialQueue,
-            etype: null,
-            point: null,
-        });
+        let captured;
+        try {
+            captured = captureSteps(planeSegments);
+        } catch (e) {
+            log.error(`sweep failed: ${e.message}`);
+            setState(null);
+            return;
+        }
+        const { steps, final, totalEvents } = captured;
 
         log.info(`found ${final.length} intersections:`);
         for (const [x, y] of final.slice(0, MAX_LOGGED_INTERSECTIONS)) {
@@ -181,25 +323,26 @@
         if (final.length > MAX_LOGGED_INTERSECTIONS) {
             appendConsole(`... (+${final.length - MAX_LOGGED_INTERSECTIONS} more, use Download)`);
         }
-        log.info("done - press Play or step through the events");
+        log.info(`done - ${totalEvents} events in ${steps.length - 1} steps; press Play or step through`);
 
         setState({
             segs: planeSegments.segs,
             segIds: buildSegmentIds(planeSegments.segs),
-            frames,
+            steps,
             final,
-            bounds,
+            totalEvents,
+            bounds: plotBounds(planeSegments.segs),
         });
     }
 
     function setState(next) {
         state = next;
         index = 0;
-        els.scrubber.max = state ? String(state.frames.length - 1) : "0";
+        els.scrubber.max = state ? String(state.steps.length - 1) : "0";
         render();
     }
 
-    // ---------- Rendering ----------
+    // ---------- Rendering: canvas ----------
 
     function niceStep(range, target) {
         const raw = range / target;
@@ -217,14 +360,24 @@
         ctx.stroke();
     }
 
-    function draw() {
+    function circle(x, y, r) {
+        ctx.beginPath();
+        ctx.arc(x, y, r, 0, Math.PI * 2);
+    }
+
+    function sweepLineX(step) {
+        if (step.kind === "init") return state.bounds.xhi;
+        if (step.kind === "done") return state.bounds.xlo;
+        return step.sweepX;
+    }
+
+    function draw(step, d) {
         const w = els.canvas.clientWidth;
         const h = els.canvas.clientHeight;
         ctx.fillStyle = COLORS.background;
         ctx.fillRect(0, 0, w, h);
         if (!state) return;
 
-        const frame = state.frames[index];
         const { xlo, xhi, ylo, yhi } = state.bounds;
         const margin = { left: 40, right: 14, top: 14, bottom: 28 };
         const plotW = w - margin.left - margin.right;
@@ -235,6 +388,7 @@
         const px = (x) => ox + (x - xlo) * scale;
         const py = (y) => oy + (yhi - y) * scale;
         const box = { left: px(xlo), right: px(xhi), top: py(yhi), bottom: py(ylo) };
+        const drawSeg = ([[x1, y1], [x2, y2]]) => strokeLine(px(x1), py(y1), px(x2), py(y2));
 
         // Grid and tick labels
         ctx.lineWidth = 1;
@@ -271,85 +425,216 @@
         // All segments
         ctx.strokeStyle = COLORS.segment;
         ctx.lineWidth = 1;
-        for (const [[x1, y1], [x2, y2]] of state.segs) {
-            strokeLine(px(x1), py(y1), px(x2), py(y2));
+        state.segs.forEach(drawSeg);
+
+        // Segments in the sweep status
+        ctx.strokeStyle = COLORS.active;
+        ctx.lineWidth = 2.4;
+        step.status.forEach(drawSeg);
+
+        // Neighbours / pair being checked, then the event's own segment(s)
+        ctx.strokeStyle = COLORS.pair;
+        ctx.lineWidth = 3.2;
+        d.pair.forEach(drawSeg);
+
+        ctx.strokeStyle = COLORS.focus;
+        ctx.lineWidth = 3.2;
+        d.focus.forEach(drawSeg);
+        if (d.removed) {
+            ctx.setLineDash([6, 5]);
+            drawSeg(d.removed);
+            ctx.setLineDash([]);
         }
 
         // Segment ids at midpoints
-        ctx.fillStyle = COLORS.label;
         ctx.font = "10px sans-serif";
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
         for (const [seg, sid] of state.segIds) {
             const [[x1, y1], [x2, y2]] = seg;
-            ctx.fillText(`S${sid}`, px((x1 + x2) / 2), py((y1 + y2) / 2));
-        }
-
-        // Segments in the sweep status
-        ctx.strokeStyle = COLORS.active;
-        ctx.lineWidth = 2.4;
-        for (const [[x1, y1], [x2, y2]] of frame.status) {
-            strokeLine(px(x1), py(y1), px(x2), py(y2));
+            const X = px((x1 + x2) / 2);
+            const Y = py((y1 + y2) / 2);
+            const highlighted = d.focus.includes(seg) || d.pair.includes(seg) || d.removed === seg;
+            ctx.font = highlighted ? "bold 11px sans-serif" : "10px sans-serif";
+            ctx.fillStyle = "rgba(255, 255, 255, 0.8)";
+            const tw = ctx.measureText(`S${sid}`).width;
+            ctx.fillRect(X - tw / 2 - 2, Y - 7, tw + 4, 14);
+            ctx.fillStyle = highlighted ? COLORS.intersectionEdge : COLORS.label;
+            ctx.fillText(`S${sid}`, X, Y);
         }
 
         // Sweep line
         ctx.strokeStyle = COLORS.sweep;
         ctx.lineWidth = 1.6;
-        strokeLine(px(frame.sweepX), box.top, px(frame.sweepX), box.bottom);
+        const sx = px(sweepLineX(step));
+        strokeLine(sx, box.top, sx, box.bottom);
 
-        // Intersections found so far
+        // Crossings waiting in the queue
+        ctx.strokeStyle = COLORS.pair;
+        ctx.lineWidth = 1.3;
+        for (const e of step.queue) {
+            if (e.etype !== EventType.INTERSECTION) continue;
+            circle(px(e.point[0]), py(e.point[1]), 4);
+            ctx.stroke();
+        }
+
+        // Intersections found so far (I only grows, so they are a prefix of the result)
         ctx.fillStyle = COLORS.intersection;
         ctx.strokeStyle = COLORS.intersectionEdge;
         ctx.lineWidth = 0.8;
-        for (const [x, y] of frame.intersections) {
-            ctx.beginPath();
-            ctx.arc(px(x), py(y), 4, 0, Math.PI * 2);
+        for (const [x, y] of state.final.slice(0, step.found)) {
+            circle(px(x), py(y), 4);
             ctx.fill();
             ctx.stroke();
         }
 
-        // Current intersection event
-        if (frame.etype === EventType.INTERSECTION) {
+        // Result of the current CheckIntersection
+        if (step.kind === "check" && step.point) {
+            const X = px(step.point[0]);
+            const Y = py(step.point[1]);
+            if (step.outcome === "queued") {
+                ctx.fillStyle = COLORS.pair;
+                circle(X, Y, 4.5);
+                ctx.fill();
+                ctx.strokeStyle = COLORS.pair;
+                ctx.lineWidth = 1.5;
+                circle(X, Y, 9);
+                ctx.stroke();
+            } else {
+                ctx.strokeStyle = COLORS.passed;
+                ctx.lineWidth = 2;
+                strokeLine(X - 6, Y - 6, X + 6, Y + 6);
+                strokeLine(X - 6, Y + 6, X + 6, Y - 6);
+            }
+        }
+
+        // Current event (start, end, or intersection)
+        if (step.event) {
             ctx.strokeStyle = COLORS.event;
-            ctx.lineWidth = 2;
-            ctx.beginPath();
-            ctx.arc(px(frame.point[0]), py(frame.point[1]), 7, 0, Math.PI * 2);
+            ctx.lineWidth = 2.5;
+            circle(px(step.event.point[0]), py(step.event.point[1]), 8);
             ctx.stroke();
         }
 
         ctx.restore();
     }
 
+    // ---------- Rendering: text panels ----------
+
+    function row(text, cls) {
+        const div = document.createElement("span");
+        div.className = cls ? `row ${cls}` : "row";
+        div.textContent = text;
+        return div;
+    }
+
+    // Keep child visible inside panel's own scroll box (without scrolling the page).
+    // With no child to show, optionally go back to the top.
+    function scrollIntoPanel(panel, child, resetToTop) {
+        if (!child) {
+            if (resetToTop) panel.scrollTop = 0;
+            return;
+        }
+        const top = child.offsetTop;
+        const bottom = top + child.offsetHeight;
+        if (top < panel.scrollTop || bottom > panel.scrollTop + panel.clientHeight) {
+            panel.scrollTop = Math.max(0, top - panel.clientHeight / 3);
+        }
+    }
+
+    function renderStatus(step, d) {
+        const panel = els.statusPanel;
+        if (step.status.length === 0) {
+            panel.replaceChildren(row("(empty)"));
+            return;
+        }
+        let firstHit = null;
+        const rows = step.status.slice().reverse().map((seg) => { // top -> bottom
+            const cls = d.focus.includes(seg) ? "row-focus" : d.pair.includes(seg) ? "row-pair" : "";
+            const r = row(name(seg), cls);
+            if (cls && !firstHit) firstHit = r;
+            return r;
+        });
+        panel.replaceChildren(...rows);
+        scrollIntoPanel(panel, firstHit, true);
+    }
+
+    function renderQueue(step) {
+        const panel = els.queuePanel;
+        const rows = [];
+        if (step.event) rows.push(row(`now: ${eventLabel(step.event)}`, "row-current"));
+        let added = null;
+        for (const e of step.queue) {
+            const isNew = step.kind === "check" && step.outcome === "queued" && e.point === step.point;
+            const r = row(eventLabel(e), isNew ? "row-pair" : "");
+            if (isNew) added = r;
+            rows.push(r);
+        }
+        if (step.queue.length === 0) rows.push(row("(empty)"));
+        panel.replaceChildren(...rows);
+        scrollIntoPanel(panel, added, true);
+    }
+
+    function renderPseudo(d) {
+        let firstActive = null;
+        for (const line of pseudoLines) {
+            const id = line.dataset.line;
+            const active = id !== undefined && d.active.includes(id);
+            line.classList.toggle("pc-active", active);
+            line.classList.toggle("pc-context", !active && id !== undefined && d.context.includes(id));
+            if (active && !firstActive) firstActive = line;
+        }
+        scrollIntoPanel(els.pseudoPanel, firstActive, false);
+    }
+
+    // Plain text, with segment names (S12) set in bold monospace.
+    function renderNote(text) {
+        const parts = text.split(/(S\d+)/);
+        els.note.replaceChildren(...parts.map((part, i) => {
+            if (i % 2 === 0) return document.createTextNode(part);
+            const span = document.createElement("span");
+            span.className = "seg";
+            span.textContent = part;
+            return span;
+        }));
+    }
+
     function render() {
         const hasState = state !== null;
-        const lastIndex = hasState ? state.frames.length - 1 : 0;
+        const lastIndex = hasState ? state.steps.length - 1 : 0;
 
         if (hasState) {
-            const frame = state.frames[index];
-            els.title.textContent = frame.etype === null
-                ? `Plane sweep \u2014 ready: ${frame.queue.length} events queued`
-                : `Plane sweep \u2014 event ${index}/${lastIndex} ` +
-                  `(${ETYPE_LABEL[frame.etype]})   intersections: ${frame.intersections.length}`;
-            els.statusPanel.textContent = statusLines(frame.status, state.segIds);
-            els.queuePanel.textContent = queueLines(frame.queue, state.segIds);
+            const step = state.steps[index];
+            const d = describe(step);
+            const eventPart = step.event
+                ? `event ${step.eventNo}/${state.totalEvents} (${eventLabel(step.event).replace(/\s+/g, " ")})`
+                : `event ${step.eventNo}/${state.totalEvents}`;
+            els.title.textContent =
+                `Step ${index}/${lastIndex}  \u00b7  ${eventPart}  \u00b7  intersections found: ${step.found}`;
+            renderNote(d.text);
+            renderPseudo(d);
+            renderStatus(step, d);
+            renderQueue(step);
+            draw(step, d);
         } else {
             els.title.textContent = "Plane sweep \u2014 no valid input";
-            els.statusPanel.textContent = "(empty)";
-            els.queuePanel.textContent = "(empty)";
+            renderNote("Fix the input (see the output log below) and click Run Sweep.");
+            renderPseudo({ active: [], context: [] });
+            els.statusPanel.replaceChildren(row("(empty)"));
+            els.queuePanel.replaceChildren(row("(empty)"));
+            draw(null, null);
         }
-        els.statusPanel.scrollTop = els.statusPanel.scrollHeight;
-        els.queuePanel.scrollTop = 0;
 
         els.scrubber.value = String(index);
         els.scrubber.disabled = !hasState;
         els.first.disabled = !hasState || index === 0;
+        els.prevEvent.disabled = !hasState || index === 0;
         els.prev.disabled = !hasState || index === 0;
         els.next.disabled = !hasState || index === lastIndex;
+        els.nextEvent.disabled = !hasState || index === lastIndex;
         els.last.disabled = !hasState || index === lastIndex;
         els.play.disabled = !hasState;
         els.download.disabled = !hasState;
-
-        draw();
     }
 
     function resizeCanvas() {
@@ -358,23 +643,37 @@
         els.canvas.width = Math.round(width * dpr);
         els.canvas.height = Math.round(height * dpr);
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        draw();
+        render();
     }
 
     // ---------- Playback ----------
 
     function go(i) {
         if (!state) return;
-        index = Math.max(0, Math.min(i, state.frames.length - 1));
+        index = Math.max(0, Math.min(i, state.steps.length - 1));
         render();
+    }
+
+    // Start of the next event (or the final step).
+    function nextEventIndex() {
+        let i = index + 1;
+        while (i < state.steps.length - 1 && state.steps[i].kind !== "pop") i++;
+        return i;
+    }
+
+    // Start of the current event, or of the previous one if already there.
+    function prevEventIndex() {
+        let i = index - 1;
+        while (i > 0 && state.steps[i].kind !== "pop") i--;
+        return i;
     }
 
     function play() {
         if (!state) return;
-        if (index >= state.frames.length - 1) go(0);
+        if (index >= state.steps.length - 1) go(0);
         els.play.textContent = "Pause";
         timer = setInterval(() => {
-            if (index >= state.frames.length - 1) {
+            if (index >= state.steps.length - 1) {
                 pause();
                 return;
             }
@@ -440,11 +739,24 @@
     });
 
     els.first.addEventListener("click", () => { pause(); go(0); });
+    els.prevEvent.addEventListener("click", () => { pause(); go(prevEventIndex()); });
     els.prev.addEventListener("click", () => { pause(); go(index - 1); });
     els.next.addEventListener("click", () => { pause(); go(index + 1); });
+    els.nextEvent.addEventListener("click", () => { pause(); go(nextEventIndex()); });
     els.last.addEventListener("click", () => { pause(); go(Infinity); });
     els.play.addEventListener("click", () => (timer === null ? play() : pause()));
     els.scrubber.addEventListener("input", () => { pause(); go(Number(els.scrubber.value)); });
+
+    // Arrow keys step; Shift+arrow jumps a whole event. Ignored while typing.
+    document.addEventListener("keydown", (e) => {
+        if (!state || e.altKey || e.ctrlKey || e.metaKey) return;
+        if (e.target instanceof Element && e.target.closest("input, textarea, select")) return;
+        if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+        e.preventDefault();
+        pause();
+        if (e.key === "ArrowRight") go(e.shiftKey ? nextEventIndex() : index + 1);
+        else go(e.shiftKey ? prevEventIndex() : index - 1);
+    });
 
     els.speed.addEventListener("input", () => {
         els.speedLabel.textContent = `${els.speed.value} ms`;

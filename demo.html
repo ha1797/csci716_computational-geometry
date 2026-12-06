@@ -8,7 +8,7 @@
 </head>
 <body>
 
-<div class="container-lg">
+<div class="container-lg container-wide">
 
     <h1 class="site-title"><a href="index.html">Plane Sweep Aid</a></h1>
     <nav class="site-nav">
@@ -22,8 +22,9 @@
     <ul>
         <li>Use the sample, paste your own segments, or upload a <code>.txt</code> file in the same format as the command-line tool.</li>
         <li>Click "Run Sweep". The input is validated: no vertical or horizontal segments, no colinear segments, and no three segments through one point.</li>
-        <li>Press "Play" or step through the events. The sweep line moves from right to left.</li>
-        <li>Blue segments are in the sweep-line status, red dots are intersections found so far, and an orange ring marks the event currently being processed (start, end, or intersection).</li>
+        <li>Step through the algorithm one action at a time with "Step", jump a whole event with "Event", or press "Play". The arrow keys also step (hold Shift to jump an event). The sweep line moves from right to left.</li>
+        <li>The pseudo-code on the right highlights the line being run, and the sentence above the plane explains it. The same segments are highlighted on the plane and in the status and queue panels.</li>
+        <li>Blue segments are in the sweep-line status, red dots are intersections found so far, hollow purple circles are crossings waiting in the queue, and an orange ring marks the event being processed (start, end, or intersection).</li>
         <li>Review the output console for results and error logs, or download the intersections file.</li>
     </ul>
 
@@ -40,6 +41,7 @@
 
     <h2>Visualization</h2>
     <div id="viz-title" class="viz-title"></div>
+    <div id="step-note" class="step-note" aria-live="polite"></div>
     <div class="viz-layout">
         <div>
             <canvas id="plane-canvas" class="viz-canvas" aria-label="Plane sweep visualization"></canvas>
@@ -47,32 +49,41 @@
                 <span><i class="swatch swatch-segment"></i>segment</span>
                 <span><i class="swatch swatch-active"></i>in sweep status</span>
                 <span><i class="swatch swatch-sweep"></i>sweep line</span>
-                <span><i class="swatch swatch-intersection"></i>intersection</span>
+                <span><i class="swatch swatch-focus"></i>event's segment</span>
+                <span><i class="swatch swatch-pair"></i>neighbours / pair being checked</span>
+                <span><i class="swatch swatch-intersection"></i>intersection found</span>
+                <span><i class="swatch swatch-queued"></i>crossing in queue</span>
                 <span><i class="swatch swatch-event"></i>current event</span>
             </div>
         </div>
-        <div class="viz-side">
-            <div class="viz-panel">
-                <div class="panel-header">Sweep-Line Status (top &rarr; bottom)</div>
-                <pre id="status-panel"></pre>
-            </div>
-            <div class="viz-panel">
-                <div class="panel-header">Event Queue (next &rarr;)</div>
-                <pre id="queue-panel"></pre>
-            </div>
+        <div class="viz-panel viz-code">
+            <div class="panel-header">Pseudo-Code (current line highlighted)</div>
+            <pre id="pseudo-panel"><span class="pc-line">PlaneSweep(S):</span><span class="pc-line" data-line="init">    Q &larr; empty event queue</span><span class="pc-line" data-line="init">    T &larr; empty sweep-line status</span><span class="pc-line" data-line="init">    I &larr; empty list</span><span class="pc-line"></span><span class="pc-line" data-line="fill">    for each segment s in S:</span><span class="pc-line" data-line="fill">        Q.insert(START(s)) at right endpoint</span><span class="pc-line" data-line="fill">        Q.insert(END(s))   at left endpoint</span><span class="pc-line"></span><span class="pc-line" data-line="loop">    while Q is not empty:</span><span class="pc-line" data-line="pop">        e &larr; Q.extractNext()</span><span class="pc-line" data-line="pop">        x &larr; e.point.x</span><span class="pc-line"></span><span class="pc-line" data-line="start">        if e is START(s):</span><span class="pc-line" data-line="start-insert">            T.insert(s)</span><span class="pc-line" data-line="start-below">            CheckIntersection(T.below(s), s, x)</span><span class="pc-line" data-line="start-above">            CheckIntersection(s, T.above(s), x)</span><span class="pc-line"></span><span class="pc-line" data-line="end">        else if e is END(s):</span><span class="pc-line" data-line="end-neighbors">            a &larr; T.above(s);  b &larr; T.below(s)</span><span class="pc-line" data-line="end-delete">            T.delete(s)</span><span class="pc-line" data-line="end-check">            CheckIntersection(b, a, x)</span><span class="pc-line"></span><span class="pc-line" data-line="cross">        else if e is INTERSECTION(s1, s2):</span><span class="pc-line" data-line="cross-test">            if s1 and s2 are both still in T:</span><span class="pc-line" data-line="cross-append">                I.append(e.point)</span><span class="pc-line" data-line="cross-swap">                swap s1 and s2 in T</span><span class="pc-line" data-line="cross-swap">                (lower, upper) &larr; new order</span><span class="pc-line" data-line="cross-below">                CheckIntersection(T.below(lower), lower, x)</span><span class="pc-line" data-line="cross-above">                CheckIntersection(upper, T.above(upper), x)</span><span class="pc-line"></span><span class="pc-line" data-line="return">    return I</span><span class="pc-line"></span><span class="pc-line">CheckIntersection(a, b, x):</span><span class="pc-line" data-line="ci-null">    if a or b is null:</span><span class="pc-line" data-line="ci-null">        return</span><span class="pc-line" data-line="ci-compute">    p &larr; IntersectionPoint(a, b)</span><span class="pc-line" data-line="ci-test">    if p exists and p.x &le; x:</span><span class="pc-line" data-line="ci-insert">        Q.insert(INTERSECTION(a, b)) at p</span></pre>
         </div>
     </div>
     <div class="viz-controls">
-        <button id="first-btn" class="btn" type="button">&laquo; First</button>
-        <button id="prev-btn" class="btn" type="button">&lsaquo; Prev</button>
+        <button id="first-btn" class="btn" type="button" title="Back to the start">&laquo; First</button>
+        <button id="prev-event-btn" class="btn" type="button" title="Previous event (Shift+&larr;)">&lsaquo;&lsaquo; Event</button>
+        <button id="prev-btn" class="btn" type="button" title="Previous step (&larr;)">&lsaquo; Step</button>
         <button id="play-btn" class="btn btn-primary" type="button">Play</button>
-        <button id="next-btn" class="btn" type="button">Next &rsaquo;</button>
-        <button id="last-btn" class="btn" type="button">Last &raquo;</button>
-        <input id="scrubber" type="range" min="0" max="0" value="0" aria-label="Event">
+        <button id="next-btn" class="btn" type="button" title="Next step (&rarr;)">Step &rsaquo;</button>
+        <button id="next-event-btn" class="btn" type="button" title="Next event (Shift+&rarr;)">Event &rsaquo;&rsaquo;</button>
+        <button id="last-btn" class="btn" type="button" title="Jump to the end">Last &raquo;</button>
+        <input id="scrubber" type="range" min="0" max="0" value="0" aria-label="Step">
         <label class="viz-speed">Delay
-            <input id="speed" type="range" min="50" max="1500" step="50" value="450">
-            <span id="speed-label">450 ms</span>
+            <input id="speed" type="range" min="50" max="1500" step="50" value="400">
+            <span id="speed-label">400 ms</span>
         </label>
+    </div>
+    <div class="viz-panels">
+        <div class="viz-panel">
+            <div class="panel-header">Sweep-Line Status T (top &rarr; bottom)</div>
+            <pre id="status-panel"></pre>
+        </div>
+        <div class="viz-panel">
+            <div class="panel-header">Event Queue Q (next &rarr;)</div>
+            <pre id="queue-panel"></pre>
+        </div>
     </div>
 
     <h2>Output</h2>

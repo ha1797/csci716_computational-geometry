@@ -21,14 +21,16 @@ Open `demo.html` directly in a browser. No server is needed.
 
 1. **Provide input:** use the pre-loaded sample, paste segments into the text box, or click **Upload .txt**.
 2. Click **Run Sweep**. The input is parsed and validated, and the sweep runs.
-3. Step through events with **First / Prev / Play / Next / Last**, or drag the event slider. **Delay** controls playback speed.
+3. Step through the algorithm one action at a time with **Step ‹ / ›**, jump a whole event with **Event ‹‹ / ››**, or press **Play**. **First / Last** and the slider jump anywhere. The arrow keys also step (Shift + arrow jumps an event). **Delay** controls playback speed.
 4. Click **Download Intersections** to save the results as `<name>_intersection.txt`.
 
 ### What You See
 
-- **Plane (left):** all segments in gray, segments currently in the sweep-line status in blue, the sweep line in red, intersections found so far as red dots, and the event currently being processed (start, end, or intersection) circled in orange.
-- **Sweep-Line Status (right, top):** segments crossing the sweep line, ordered top to bottom.
-- **Event Queue (right, bottom):** pending events in the order they will be processed.
+- **Step note (above the plane):** one sentence explaining the current action, e.g. which segment is inserted, which pair is checked, and whether their crossing is queued.
+- **Plane (left):** all segments in gray, segments currently in the sweep-line status in blue, the sweep line in red, intersections found so far as red dots, crossings waiting in the queue as hollow purple circles, and the event currently being processed (start, end, or intersection) circled in orange. The event's own segment is orange (dashed once it is removed), and its neighbours or the pair being checked are purple.
+- **Pseudo-code (right):** the algorithm from the Background page, with the line being run highlighted and the surrounding loop/branch shaded.
+- **Sweep-Line Status T (bottom left):** segments crossing the sweep line, ordered top to bottom, with the same orange/purple highlights.
+- **Event Queue Q (bottom right):** the event being processed, then pending events in the order they will be processed. A crossing that was just queued is highlighted.
 - **Output:** a log of each run, the list of intersections, and any parse or validation errors.
 
 The sweep line moves from **right to left**.
@@ -75,7 +77,7 @@ The downloaded file has the number of intersections on the first line, then one 
     ├── parser.js       Input parsing
     ├── checker.js      Input validation
     ├── output.js       Intersection file formatting
-    ├── driver.js       The plane-sweep algorithm
+    ├── driver.js       The plane-sweep algorithm (optionally reports each pseudo-code step)
     └── visualize.js    Canvas rendering, panels, and playback controls
 ```
 
