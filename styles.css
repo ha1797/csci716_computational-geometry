@@ -54,6 +54,16 @@ body {
     font-weight: 600;
 }
 
+.video-embed {
+    display: block;
+    width: 100%;
+    max-width: 800px;
+    aspect-ratio: 16 / 9;
+    margin-bottom: 16px;
+    border: 1px solid var(--border-muted);
+    border-radius: 6px;
+}
+
 .footer {
     margin-top: 40px;
     padding-top: 16px;
