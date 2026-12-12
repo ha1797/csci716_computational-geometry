@@ -53,12 +53,12 @@
         interact with each other.
     </p>
     <p>
-        The application will feature a side-by-side view: the left panel will display
-        the geometric plane with the sweep line and line segments, while the right panel
-        will show the current state of the data structures: the Event Queue (a
-        priority queue of future events) and the Sweep-Line Status (an ordered list of
-        segments currently intersecting the sweep line). Important operations such as
-        insertion, deletion, adjacency checks, and swaps will be visually highlighted.
+        The demo shows the plane with the line segments and the sweep line on the left, and
+        the pseudo-code on the right with the current line highlighted. Below them are the
+        two data structures: the Sweep-Line Status (an ordered list of segments currently
+        intersecting the sweep line) and the Event Queue (a priority queue of future
+        events). Important operations such as insertion, deletion, adjacency checks, and
+        swaps are highlighted as they happen.
     </p>
 
     <h2>Background Information</h2>
@@ -178,20 +178,21 @@ IntersectionPoint(((x1,y1),(x2,y2)), ((x3,y3),(x4,y4))):
     </p>
     <p>The code is split into small pieces, each with one job:</p>
     <ul>
-        <li><strong>Input</strong> &ndash; reads the list of segments from the text box or an
-            uploaded <code>.txt</code> file.</li>
+        <li><strong>Input</strong> &ndash; generates random segments, loads the sample, or
+            reads an uploaded <code>.txt</code> file.</li>
         <li><strong>Validation</strong> &ndash; checks the input assumptions listed above and
-            reports any problems in the output console.</li>
+            reports any problems in the system log.</li>
         <li><strong>Algorithm</strong> &ndash; runs the plane sweep and records what the event
-            queue, sweep-line status, and found intersections look like after every event.</li>
+            queue, sweep-line status, and found intersections look like after every step.</li>
         <li><strong>Visualization</strong> &ndash; draws the segments, sweep line, and
-            intersections on a canvas, and shows the two data structures side by side.</li>
-        <li><strong>Output</strong> &ndash; lists the intersections found and lets the user
+            intersections on a canvas, highlights the current line of pseudo-code, and shows
+            the two data structures.</li>
+        <li><strong>Output</strong> &ndash; lists the intersections in a table and lets the user
             download them as a text file.</li>
     </ul>
     <p>
         Because every step is recorded ahead of time, the user can move forward and backward
-        freely, jump to any event with the slider, or let it play at their own speed.
+        freely, jump to any step with the slider, or let it play at their own speed.
     </p>
 
     <h2>Timeline</h2>
@@ -229,21 +230,21 @@ IntersectionPoint(((x1,y1),(x2,y2)), ((x3,y3),(x4,y4))):
     <h2>Pedagogical Aid</h2>
     <p>
         The <a href="demo.html">Demo Page</a> lets you watch the plane sweep happen one
-        event at a time. Load the sample input, paste your own segments, or upload a
-        <code>.txt</code> file, then click &ldquo;Run Sweep&rdquo;.
+        step at a time. It opens with a sample. Click &ldquo;Generate &amp; Run&rdquo; for
+        random segments, or upload your own <code>.txt</code> file.
     </p>
     <p>What you can do with it:</p>
     <ul>
         <li><strong>Watch the sweep line move</strong> across the plane and stop at each event.</li>
         <li><strong>See the data structures change</strong> &ndash; the sweep-line status and
-            event queue are shown next to the drawing and update with every step.</li>
+            event queue are shown below the drawing and update with every step.</li>
         <li><strong>Follow what is happening</strong> &ndash; the current event is circled,
             segments touching the sweep line are highlighted, and intersections appear as
             they are found.</li>
         <li><strong>Go at your own pace</strong> &ndash; play it automatically, step forward
-            and back, jump to any event with the slider, or change the playback speed.</li>
+            and back, jump to any step with the slider, or change the playback speed.</li>
         <li><strong>Try your own examples</strong> &ndash; invalid input is caught and explained
-            in the output console, and the results can be downloaded as a text file.</li>
+            in the system log, and the results can be downloaded as a text file.</li>
     </ul>
     <p>
         A good way to use it is to pause before each intersection event and guess which
