@@ -52,65 +52,37 @@
         allowing students to see exactly how the sweep line, event queue, and sweep-line status
         interact with each other.
     </p>
-    <p>
-        The demo shows the plane with the line segments and the sweep line on the left, and
-        the pseudo-code on the right with the current line highlighted. Below them are the
-        two data structures: the Sweep-Line Status (an ordered list of segments currently
-        intersecting the sweep line) and the Event Queue (a priority queue of future
-        events). Important operations such as insertion, deletion, adjacency checks, and
-        swaps are highlighted as they happen.
-    </p>
 
     <h2>Background Information</h2>
     <p>
-        Finding where line segments cross is one of the most common questions in
-        computational geometry. It shows up whenever two layers of shapes need to be
-        combined. Overlaying roads and rivers on a map, checking that wires on a circuit
-        board do not touch, detecting collisions between objects in a game, or finding
-        where edges overlap in a drawing or CAD program.
+        Finding where line segments cross shows up whenever two layers of shapes need to be
+        combined, such as overlaying roads and rivers on a map or checking that wires on a
+        circuit board do not touch. The simplest approach is to compare every segment with
+        every other segment, but the number of pairs grows very quickly: 1,000 segments
+        already means about half a million comparisons, even if only a handful of them
+        actually cross.
     </p>
     <p>
-        The simplest approach is to compare every segment with every other segment. That
-        works, but the number of pairs grows very quickly: 1,000 segments already means
-        about half a million comparisons, even if only a handful of them actually cross.
-        Most of that work is wasted on segments that are nowhere near each other.
+        The plane sweep avoids this by imagining a line that slides across the plane. Only
+        segments that are <em>next to each other</em> along the line can be about to cross.
+        So the algorithm only checks neighbors, and only when something changes: a segment
+        starts, a segment ends, or two segments cross and swap places.
     </p>
-    <p>
-        The plane-sweep idea avoids this by imagining a line that slides across the plane.
-        At any moment, only the segments touching that line matter, and only segments that
-        are <em>next to each other</em> along the line can be about to cross. So instead of
-        checking every pair, the algorithm only checks neighbors, and only at the moments
-        when something changes: a segment starts, a segment ends, or two segments cross
-        and swap places. Keeping track of those moments and of the current order of
-        segments along the line is what the event queue and sweep-line status are for.
-    </p>
-    <p>
-        The same &ldquo;sweep&rdquo; pattern is used for many other geometry problems as
-        well, which makes this a good first example for building intuition about it.
-    </p>
-
-    <h2>Algorithms &amp; Pseudo-Code</h2>
-    <p>
-        The implementation uses the plane-sweep technique. A vertical sweep line
-        moves across the plane (here from right to left), stopping only at <em>events</em>:
-        segment endpoints and intersection points. At every stop, only segments that are
-        adjacent along the sweep line are tested for intersection, so the work depends on
-        n + I rather than on all n&sup2; pairs.
-    </p>
-    <p>Input assumptions (checked before the sweep runs):</p>
+    <p>Assumptions (checked before the sweep runs):</p>
     <ul>
         <li>No vertical or horizontal segments.</li>
         <li>No two segments are colinear.</li>
         <li>No three segments pass through the same intersection point.</li>
     </ul>
     <p>Two segments are allowed to share an endpoint or touch; that counts as an intersection.</p>
-    <p>Data structures:</p>
+
+    <h2>Algorithms &amp; Pseudo-Code</h2>
+    <p>The algorithm uses two data structures and an output list:</p>
     <ul>
-        <li><strong>Event Queue Q</strong> &ndash; a binary heap ordered by x (largest first),
-            then by y (largest first), then by type (start &lt; intersection &lt; end).</li>
+        <li><strong>Event Queue Q</strong> &ndash; a binary heap of the events still to come,
+            ordered by x (largest first).</li>
         <li><strong>Sweep-Line Status T</strong> &ndash; a skip list of the segments crossing the
-            sweep line, ordered bottom to top by their y-value at the current sweep position
-            (ties broken by slope).</li>
+            sweep line, ordered by their height on it.</li>
         <li><strong>Output I</strong> &ndash; the list of intersection points found.</li>
     </ul>
     <h3>Animated in the demo</h3>
@@ -158,19 +130,6 @@ CheckIntersection(a, b, x):
     p &larr; IntersectionPoint(a, b)
     if p exists and p.x &le; x:                 // only crossings still ahead of the sweep
         Q.insert(INTERSECTION(a, b)) at p</code></pre>
-    <p>What you see for each part:</p>
-    <ul>
-        <li><strong>Next event</strong> &ndash; the sweep line moves to the event, which is
-            circled on the plane.</li>
-        <li><strong>START</strong> &ndash; the segment is added to T and checked against the
-            segments just below and above it.</li>
-        <li><strong>END</strong> &ndash; the segment is removed from T, and the two segments
-            that are now next to each other are checked.</li>
-        <li><strong>INTERSECTION</strong> &ndash; the point is marked as found, the two
-            segments swap places in T, and each one is checked against its new neighbor.</li>
-        <li><strong>CheckIntersection</strong> &ndash; the pair being checked is highlighted.
-            If they cross ahead of the sweep line, the crossing is added to Q.</li>
-    </ul>
 
     <h3>Not animated</h3>
     <p>
@@ -186,60 +145,33 @@ CheckIntersection(a, b, x):
     if 0 &le; t &le; 1 and 0 &le; u &le; 1:
         return (x1 + t(x2-x1), y1 + t(y2-y1))
     return none</code></pre>
+
     <h3>Running time</h3>
     <p>
-        There are 2n endpoint events and I intersection events.
-        Each event performs a constant number of queue and status operations, each costing
-        O(log n) (expected, for the skip list), for a total of O((n + I) log n) time and
-        O(n + I) space.
+        There are 2n endpoint events and I intersection events, and each one takes O(log n)
+        expected time, for a total of O((n + I) log n).
     </p>
 
     <h2>Implementation</h2>
     <p>
-        The aid is built with plain JavaScript, HTML, and CSS. There is no framework,
-        build step, or server; everything runs directly in the browser, so it can be
-        opened from any computer without installing anything.
-    </p>
-    <p>The code is split into small pieces, each with one job:</p>
-    <ul>
-        <li><strong>Input</strong> &ndash; generates random segments, loads the sample, or
-            reads an uploaded <code>.txt</code> file.</li>
-        <li><strong>Validation</strong> &ndash; checks the input assumptions listed above and
-            reports any problems in the system log.</li>
-        <li><strong>Algorithm</strong> &ndash; runs the plane sweep and records what the event
-            queue, sweep-line status, and found intersections look like after every step.</li>
-        <li><strong>Visualization</strong> &ndash; draws the segments, sweep line, and
-            intersections on a canvas, highlights the current line of pseudo-code, and shows
-            the two data structures.</li>
-        <li><strong>Output</strong> &ndash; lists the intersections in a table and lets the user
-            download them as a text file.</li>
-    </ul>
-    <p>
-        Because every step is recorded ahead of time, the user can move forward and backward
-        freely, jump to any step with the slider, or let it play at their own speed.
+        The aid is built with plain JavaScript, HTML, and CSS, and runs entirely in the
+        browser. The whole sweep is recorded ahead of time, so the user can move forward and
+        backward freely.
     </p>
     <h3>Interesting choices</h3>
     <ul>
-        <li><strong>The algorithm reports its own steps.</strong> The sweep saves a record
-            every time it does something from the pseudo-code, and the page draws those
-            records. The animation is not a separate script, so it always matches what the
-            code did.</li>
-        <li><strong>T is a skip list.</strong> It keeps the segments in order, and finding,
-            inserting, and deleting take O(log n) expected time, like a balanced tree. It
-            is simpler to write because it never has to be rebalanced.</li>
-        <li><strong>Order is compared next to the sweep line, not on it.</strong> When two
-            segments meet at an event point, they have the same height there, so their order
-            is unclear. The code compares them a tiny distance (10<sup>&minus;9</sup>) to the
-            right of the line before the event, and to the left after it. This is what makes
-            shared endpoints work.</li>
-        <li><strong>Points near an endpoint snap to it.</strong> Because of rounding, a
-            crossing that should be exactly at an endpoint can end up slightly past the sweep
-            line and get missed. If t or u is within 10<sup>&minus;12</sup> of 0 or 1, the
-            code uses the endpoint itself.</li>
-        <li><strong>Repeated crossings stay in Q.</strong> The same crossing can be added to Q
-            more than once. Instead of searching Q to remove the copies, the code skips them
-            later: the first copy swaps the two segments, so the next copy no longer finds
-            them in their old order.</li>
+        <li><strong>The algorithm reports its own steps.</strong> The page draws the records
+            the sweep saves as it runs, so the animation always matches what the code did.</li>
+        <li><strong>T is a skip list.</strong> It is as fast as a balanced tree on average,
+            but simpler to write because it never has to be rebalanced.</li>
+        <li><strong>Order is compared next to the sweep line, not on it.</strong> Two segments
+            that meet at an event point have the same height there, so the code compares them
+            a tiny distance to the right or left instead. This makes shared endpoints work.</li>
+        <li><strong>Points near an endpoint snap to it.</strong> Otherwise, rounding can put a
+            crossing slightly past the sweep line, and it gets missed.</li>
+        <li><strong>Repeated crossings stay in Q.</strong> The same crossing can be added more
+            than once. The first copy swaps the two segments, so later copies no longer find
+            them in their old order and are skipped.</li>
     </ul>
 
     <h2>Timeline</h2>
@@ -276,26 +208,10 @@ CheckIntersection(a, b, x):
 
     <h2>Pedagogical Aid</h2>
     <p>
-        The <a href="demo.html">Demo Page</a> lets you watch the plane sweep happen one
-        step at a time. It opens with a sample. Click &ldquo;Generate &amp; Run&rdquo; for
-        random segments, or upload your own <code>.txt</code> file.
-    </p>
-    <p>What you can do with it:</p>
-    <ul>
-        <li><strong>Watch the sweep line move</strong> across the plane and stop at each event.</li>
-        <li><strong>See the data structures change</strong> &ndash; the sweep-line status and
-            event queue are shown below the drawing and update with every step.</li>
-        <li><strong>Follow what is happening</strong> &ndash; the current event is circled,
-            segments touching the sweep line are highlighted, and intersections appear as
-            they are found.</li>
-        <li><strong>Go at your own pace</strong> &ndash; play it automatically, step forward
-            and back, jump to any step with the slider, or change the playback speed.</li>
-        <li><strong>Try your own examples</strong> &ndash; invalid input is caught and explained
-            in the system log, and the results can be downloaded as a text file.</li>
-    </ul>
-    <p>
-        A good way to use it is to pause before each intersection event and guess which
-        segments will swap places, then step forward to check.
+        Try it on the <a href="demo.html">Demo Page</a>. It opens with a sample, and you can
+        also generate random segments or upload your own. A good way to use it is to pause
+        before each intersection and guess which segments will swap places, then step
+        forward to check.
     </p>
 
     <h2>References</h2>
