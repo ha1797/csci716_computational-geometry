@@ -103,6 +103,7 @@
         <li>No two segments are colinear.</li>
         <li>No three segments pass through the same intersection point.</li>
     </ul>
+    <p>Two segments are allowed to share an endpoint or touch; that counts as an intersection.</p>
     <p>Data structures:</p>
     <ul>
         <li><strong>Event Queue Q</strong> &ndash; a binary heap ordered by x (largest first),
@@ -112,7 +113,12 @@
             (ties broken by slope).</li>
         <li><strong>Output I</strong> &ndash; the list of intersection points found.</li>
     </ul>
-    <pre><code>PlaneSweep(S):
+    <h3>Animated in the demo</h3>
+    <p>
+        The demo animates all of the highlighted pseudo-code below. Each step highlights
+        the line being run, updates the drawing, and explains the action in one sentence.
+    </p>
+    <pre class="pseudo-animated"><code>PlaneSweep(S):
     Q &larr; empty event queue
     T &larr; empty sweep-line status
     I &larr; empty list
@@ -151,10 +157,27 @@ CheckIntersection(a, b, x):
         return
     p &larr; IntersectionPoint(a, b)
     if p exists and p.x &le; x:                 // only crossings still ahead of the sweep
-        Q.insert(INTERSECTION(a, b)) at p
+        Q.insert(INTERSECTION(a, b)) at p</code></pre>
+    <p>What you see for each part:</p>
+    <ul>
+        <li><strong>Next event</strong> &ndash; the sweep line moves to the event, which is
+            circled on the plane.</li>
+        <li><strong>START</strong> &ndash; the segment is added to T and checked against the
+            segments just below and above it.</li>
+        <li><strong>END</strong> &ndash; the segment is removed from T, and the two segments
+            that are now next to each other are checked.</li>
+        <li><strong>INTERSECTION</strong> &ndash; the point is marked as found, the two
+            segments swap places in T, and each one is checked against its new neighbor.</li>
+        <li><strong>CheckIntersection</strong> &ndash; the pair being checked is highlighted.
+            If they cross ahead of the sweep line, the crossing is added to Q.</li>
+    </ul>
 
-
-IntersectionPoint(((x1,y1),(x2,y2)), ((x3,y3),(x4,y4))):
+    <h3>Not animated</h3>
+    <p>
+        The math for finding where two segments cross is not shown step by step. The demo
+        only shows its result: whether the two segments cross, and where.
+    </p>
+    <pre><code>IntersectionPoint(((x1,y1),(x2,y2)), ((x3,y3),(x4,y4))):
     d &larr; (x2-x1)(y4-y3) - (y2-y1)(x4-x3)
     if d = 0:
         return none                      // parallel
@@ -163,8 +186,9 @@ IntersectionPoint(((x1,y1),(x2,y2)), ((x3,y3),(x4,y4))):
     if 0 &le; t &le; 1 and 0 &le; u &le; 1:
         return (x1 + t(x2-x1), y1 + t(y2-y1))
     return none</code></pre>
+    <h3>Running time</h3>
     <p>
-        <strong>Running time:</strong> there are 2n endpoint events and I intersection events.
+        There are 2n endpoint events and I intersection events.
         Each event performs a constant number of queue and status operations, each costing
         O(log n) (expected, for the skip list), for a total of O((n + I) log n) time and
         O(n + I) space.
@@ -194,6 +218,29 @@ IntersectionPoint(((x1,y1),(x2,y2)), ((x3,y3),(x4,y4))):
         Because every step is recorded ahead of time, the user can move forward and backward
         freely, jump to any step with the slider, or let it play at their own speed.
     </p>
+    <h3>Interesting choices</h3>
+    <ul>
+        <li><strong>The algorithm reports its own steps.</strong> The sweep saves a record
+            every time it does something from the pseudo-code, and the page draws those
+            records. The animation is not a separate script, so it always matches what the
+            code did.</li>
+        <li><strong>T is a skip list.</strong> It keeps the segments in order, and finding,
+            inserting, and deleting take O(log n) expected time, like a balanced tree. It
+            is simpler to write because it never has to be rebalanced.</li>
+        <li><strong>Order is compared next to the sweep line, not on it.</strong> When two
+            segments meet at an event point, they have the same height there, so their order
+            is unclear. The code compares them a tiny distance (10<sup>&minus;9</sup>) to the
+            right of the line before the event, and to the left after it. This is what makes
+            shared endpoints work.</li>
+        <li><strong>Points near an endpoint snap to it.</strong> Because of rounding, a
+            crossing that should be exactly at an endpoint can end up slightly past the sweep
+            line and get missed. If t or u is within 10<sup>&minus;12</sup> of 0 or 1, the
+            code uses the endpoint itself.</li>
+        <li><strong>Repeated crossings stay in Q.</strong> The same crossing can be added to Q
+            more than once. Instead of searching Q to remove the copies, the code skips them
+            later: the first copy swaps the two segments, so the next copy no longer finds
+            them in their old order.</li>
+    </ul>
 
     <h2>Timeline</h2>
     <h3>Week 5-6: Preparation &amp; Core Setup</h3>

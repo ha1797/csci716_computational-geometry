@@ -149,6 +149,11 @@ pre code {
     background: transparent;
 }
 
+.pseudo-animated {
+    background-color: #fff8c5;
+    border-left: 3px solid #bf8700;
+}
+
 li a {
     word-break: break-all;
 }
